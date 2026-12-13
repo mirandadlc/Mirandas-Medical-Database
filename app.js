@@ -1,0 +1,513 @@
+const $ = (s) => document.querySelector(s),
+  D = $("dialog"),
+  A = $("article"),
+  I = (n) =>
+    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[n]}</svg>`,
+  esc = (v) =>
+    String(v ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll('"', "&quot;");
+const names = [
+    "Dashboard",
+    "Medical Bills",
+    "Medical Records",
+    "Appointments",
+    "Prescriptions",
+    "Referrals",
+    "Providers",
+    "Documents",
+    "Calendar",
+    "About this project",
+    "Search results",
+    "All deadlines",
+  ],
+  ico =
+    "layout-dashboard receipt-text folder-heart calendar-days pill clipboard-list stethoscope files calendar-clock info".split(
+      " ",
+    );
+const day = (n = 0, d = new Date()) => {
+    d.setDate(d.getDate() + n);
+    return [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0"),
+    ].join("-");
+  },
+  fmt = (s, o = { month: "short", day: "numeric", year: "numeric" }) =>
+    new Date(s + "T12:00").toLocaleDateString("en-US", o),
+  money = (n) =>
+    Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+let page = 0,
+  rows = [],
+  month = day().slice(0, 7),
+  picked = "",
+  url,
+  filter = "",
+  q = "",
+  today = day();
+const db = indexedDB.open("miranda", 1);
+db.onupgradeneeded = () => {
+  let store = db.result.createObjectStore("items", {
+    keyPath: "id",
+    autoIncrement: true,
+  });
+  function seed(t, title, provider, n, category, status, amount) {
+    store.add({
+      t,
+      title,
+      provider,
+      date: day(n),
+      category,
+      status,
+      amount,
+      sample: true,
+      ...(amount ? { portal: "https://example.com/" } : {}),
+    });
+  }
+  seed(
+    1,
+    "Office visit",
+    "Willow Creek Clinic",
+    -3,
+    "Consultation",
+    "Unpaid",
+    125,
+  );
+  seed(1, "Blood panel", "Evergreen Labs", 4, "Lab work", "Unpaid", 84.5);
+  seed(1, "Eye exam", "Clearview Optical", 9, "Vision", "Unpaid", 75);
+  seed(1, "Dental cleaning", "Maple Dental", -15, "Dental", "Paid", 95);
+  seed(
+    3,
+    "Annual physical",
+    "Dr. Olivia Bennett",
+    2,
+    "Appointment",
+    "Scheduled",
+  );
+  seed(3, "Fasting bloodwork", "Evergreen Labs", 7, "Bloodwork", "Scheduled");
+  seed(
+    3,
+    "Vision checkup",
+    "Clearview Optical",
+    18,
+    "Appointment",
+    "Scheduled",
+  );
+  seed(4, "Cetirizine refill", "Dr. Olivia Bennett", 5, "Medication", "Active");
+  seed(4, "Distance glasses", "Clearview Optical", 120, "Glasses", "Active");
+  seed(
+    5,
+    "Dermatology referral",
+    "Dr. Lily Reed",
+    21,
+    "Dermatology",
+    "Pending",
+  );
+  seed(6, "Dr. Olivia Bennett", "Willow Creek Clinic", 0, "Primary care");
+  ["Complete blood count", "Visit summary", "Vision prescription"].forEach(
+    (title, i) => {
+      let provider = [
+          "Evergreen Labs",
+          "Willow Creek Clinic",
+          "Clearview Optical",
+        ][i],
+        category = ["Lab results", "Clinical notes", "Vision"][i];
+      seed(2, title, provider, -2 - i * 6, category);
+      let canvas = document.createElement("canvas");
+      canvas.width = 900;
+      canvas.height = 520;
+      let c = canvas.getContext("2d");
+      c.fillStyle = "#eef4ea";
+      c.fillRect(0, 0, 900, 520);
+      c.fillStyle = "#295543";
+      c.font = "34px Georgia";
+      [
+        provider,
+        title,
+        fmt(day(-2 - i * 6)),
+        [
+          "Hemoglobin 13.5 g/dL",
+          "Routine wellness visit",
+          "OD −1.00   OS −1.25",
+        ][i],
+        "Fictional sample",
+      ].forEach((s, j) => c.fillText(s, 50, 85 + j * 85));
+      store.add({
+        t: 7,
+        title,
+        provider,
+        category,
+        date: day(-2 - i * 6),
+        sample: true,
+        file: new File(
+          [
+            Uint8Array.from(atob(canvas.toDataURL().split(",")[1]), (x) =>
+              x.charCodeAt(0),
+            ),
+          ],
+          title + ".png",
+          { type: "image/png" },
+        ),
+      });
+    },
+  );
+};
+db.onerror = () => alert("Enable browser storage to use this database.");
+db.onsuccess = () => refresh();
+function refresh() {
+  let r = db.result.transaction("items").objectStore("items").getAll();
+  r.onsuccess = () => {
+    rows = r.result;
+    render();
+  };
+}
+function commitItems(fn) {
+  let tx = db.result.transaction("items", "readwrite");
+  tx.oncomplete = () => {
+    D.close();
+    filter = q = picked = "";
+    refresh();
+  };
+  tx.onabort = () => alert("Could not save. Check available browser storage.");
+  fn(tx.objectStore("items"));
+}
+const active = (r) =>
+    [1, 3, 4, 5].includes(r.t) &&
+    r.date &&
+    !["Completed", "Paid", "Inactive", "Cancelled"].includes(r.status),
+  sorted = () =>
+    rows.filter(active).sort((a, b) => a.date.localeCompare(b.date)),
+  bills = () => sorted().filter((r) => r.t === 1),
+  sum = () =>
+    money(bills().reduce((s, r) => s + Math.round(100 * r.amount), 0) / 100);
+function go(p) {
+  page = p;
+  q = filter = picked = "";
+  month = day().slice(0, 7);
+  document.body.classList.remove("open");
+  D.close();
+  render();
+  scrollTo(0, 0);
+}
+function render() {
+  $("aside").innerHTML =
+    `<div class="brand">${I("heart-pulse")}<div>Miranda’s<small>Medical Database</small></div></div>${ico.map((n, i) => `${{ 0: "Overview", 1: "My health", 7: "Resources" }[i] ? `<label>${{ 0: "Overview", 1: "My health", 7: "Resources" }[i]}</label>` : ""}<button class="${page === i ? "selected" : ""}" onclick="go(${i})">${I(n)}${names[i]}</button>`).join("")}<button class="privacy" onclick="privacy()">${I("shield-check")}Stored locally</button>`;
+  $("header").innerHTML =
+    `<button class="mobile" aria-label="Menu" onclick="document.body.classList.toggle('open')">${I("menu")}</button><div class="search">${I("search")}<input type=search placeholder="Search records, bills, and more..." aria-label="Search" value="${esc(q)}" oninput="searchAll(this.value)"></div><button class="primary" onclick="edit(7)">${I("upload")}<span>Upload Document</span></button><button aria-label="Notifications" class="bell ${sorted().some((r) => r.date <= day(7)) ? "dot" : ""}" onclick="go(11)">${I("bell")}</button><button class="avatar" onclick="privacy()">M</button>`;
+  content();
+}
+function searchAll(v) {
+  q = v;
+  page = v ? 10 : 0;
+  filter = "";
+  $("aside .selected")?.classList.remove("selected");
+  content();
+}
+function content() {
+  A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
+  if (!page) return dashboard();
+  if (page === 8) return calendar();
+  if (page === 9) {
+    A.innerHTML += ["The Problem", "The Solution", "Did It Work?"]
+      .map((title) => {
+        let r = rows.find((r) => r.title === title && r.t === 9);
+        return `<section><h2>${title}</h2><textarea aria-label="${title}" placeholder="Write here…">${esc(r?.notes)}</textarea><button class=primary onclick="saveText()">Save writing</button></section>`;
+      })
+      .join("");
+    return;
+  }
+  let list =
+    page === 11
+      ? sorted()
+      : rows.filter(
+          (r) =>
+            r.t !== 9 &&
+            (page === 10 || page === r.t) &&
+            Object.values(r)
+              .concat(names[r.t], r.file?.name)
+              .join(" ")
+              .toLowerCase()
+              .includes(q.toLowerCase()),
+        );
+  if (page !== 11)
+    list.sort((a, b) =>
+      page === 6
+        ? a.title.localeCompare(b.title)
+        : [2, 7].includes(page)
+          ? b.date.localeCompare(a.date)
+          : Number(!active(a)) - Number(!active(b)) ||
+            String(a.date).localeCompare(b.date),
+    );
+  let options = [
+    ...new Set(
+      list
+        .flatMap((r) => [r.category, r.provider, r.status, names[r.t], r.date])
+        .filter(Boolean),
+    ),
+  ];
+  A.innerHTML += `<div class="tools">${page === 1 ? "<b>" + sum() + " outstanding</b>" : ""}<select aria-label="Filter" onchange="filter=this.value;content()"><option value="">All items</option>${options.map((o) => `<option ${filter === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div><section>${show(list.filter((r) => !filter || [r.category, r.provider, r.status, names[r.t], r.date].includes(filter)))}</section>`;
+}
+function saveText() {
+  commitItems((s) =>
+    document.querySelectorAll("textarea").forEach((e) => {
+      let title = e.getAttribute("aria-label");
+      s.put({
+        ...rows.find((r) => r.t === 9 && r.title === title),
+        title,
+        t: 9,
+        notes: e.value,
+      });
+    }),
+  );
+}
+const panel = (title, p, html) =>
+  `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
+function dashboard() {
+  let due = sorted(),
+    ap = due.filter((r) => r.t === 3 && r.date >= day()),
+    docs = rows.filter((r) => r.t === 7).reverse();
+  A.innerHTML += `<div class="stats">${[
+    [
+      1,
+      "Outstanding bills",
+      sum(),
+      bills().length + " unpaid bills",
+      "circle-dollar-sign",
+    ],
+    [
+      11,
+      "Upcoming deadlines",
+      due.filter((r) => r.date >= day() && r.date <= day(7)).length,
+      "In the next 7 days",
+      "clock-3",
+    ],
+    [
+      3,
+      "Appointments",
+      ap.filter((r) => r.date <= day(30)).length,
+      "In the next 30 days",
+      "calendar-days",
+    ],
+  ]
+    .map(
+      ([p, n, v, l, i], k) =>
+        `<button onclick="go(${p})">${botany(k)}<b>${I(i)}${n}</b><strong>${v}</strong><span>${l}</span></button>`,
+    )
+    .join(
+      "",
+    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${panel("Outstanding bills", 1, show(bills().slice(0, 3), "bill") + `<div class="total">Total outstanding <b>${sum()}</b></div>`)}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+}
+function flag(r) {
+  if (!active(r)) return esc(r.status || "");
+  return r.date < day()
+    ? "<em>Overdue</em>"
+    : r.date === day()
+      ? "<em>Today</em>"
+      : r.date <= day(7)
+        ? "<em class=soon>Upcoming</em>"
+        : esc(r.status);
+}
+function show(list, mode) {
+  return (
+    list
+      .map((r) => {
+        let bill = r.t === 1,
+          d = r.date ? fmt(r.date) : "",
+          due = mode === "due";
+        return `<button class="row" onclick="view(${r.id})">${due ? `<div class=tile>${fmt(r.date, { month: "short" })}<b>${Number(r.date.slice(-2))}</b></div>` : `<div class="symbol s${r.t}">${I(bill ? (r.category === "Vision" ? "glasses" : r.category === "Lab work" ? "flask-conical" : "hospital") : r.file ? "file-text" : ico[r.t])}</div>`}<div class=detail><b>${esc(bill ? r.provider + (due ? " bill" : "") : r.title)}</b><small>${esc(due ? (bill ? r.title : r.provider) : bill ? "Due " + d : [r.provider, r.category, page === 0 ? "" : d, r.time].filter(Boolean).join(" · "))}</small></div><div class=end>${bill && !due ? "<b>" + money(r.amount) + "</b>" : ""}${mode === "bill" && r.date >= day() ? "<em class=soon>Unpaid</em>" : page === 0 && r.file ? d : flag(r)}</div>${I("chevron-right")}</button>`;
+      })
+      .join("") || "<p>No items to show.</p>"
+  );
+}
+
+function popup(title, html) {
+  D.innerHTML = `<div class=bar><h2>${esc(title)}</h2><button aria-label="Close" onclick="D.close()">${I("x")}</button></div>${html}`;
+  D.showModal();
+}
+D.onclose = () => {
+  if (url) URL.revokeObjectURL(url);
+};
+function privacy() {
+  popup(
+    "Miranda’s Medical Database",
+    `<p>Records and files stay in this browser on this device. Anyone using this browser profile can see them. Clearing site data deletes them. Keep separate copies.</p><p>Sample entries are fictional. Sample payment links lead to example.com.</p><button onclick="if(confirm('Remove all fictional samples, including edited samples?'))commitItems(s=>rows.filter(r=>r.sample).forEach(r=>s.delete(r.id)))">Remove sample data</button>`,
+  );
+}
+const labels = {
+  title: "Title",
+  provider: "Provider",
+  category: "Category",
+  date: "Date",
+  status: "Status",
+  amount: "Amount ($)",
+  portal: "Payment portal",
+  notes: "Notes",
+  time: "Time",
+  phone: "Phone",
+  address: "Address",
+  details: "Dosage or lens details",
+};
+function view(id) {
+  let r = rows.find((x) => x.id === id);
+  if (r.file) url = URL.createObjectURL(r.file);
+  popup(
+    r.title,
+    `${r.sample ? "<p>Fictional sample</p>" : ""}${r.file ? (r.file.type === "application/pdf" ? `<iframe title="PDF" src="${url}"></iframe>` : `<img src="${url}" alt="Document">`) : ""}${Object.keys(
+      labels,
+    )
+      .filter((k) => k !== "title" && r[k])
+      .map(
+        (k) =>
+          `<p><b>${labels[k]}</b> &nbsp; ${k === "portal" ? `<a href="${esc(r[k])}" target=_blank rel="noopener noreferrer">Open payment portal ↗</a>` : k === "amount" ? money(r[k]) : esc(r[k])}</p>`,
+      )
+      .join(
+        "",
+      )}<footer><button onclick="if(confirm('Delete this item permanently?'))commitItems(s=>s.delete(${id}))">${I("trash-2")} Delete</button>${r.file ? `<a download="${esc(r.file.name)}" href="${url}">Download</a>` : ""}<button class=primary onclick="edit(${r.t},${id})">${I("pencil")} Edit</button></footer>`,
+  );
+}
+function edit(t, id) {
+  let r = rows.find((x) => x.id === id) || { t, date: day() },
+    fields =
+      [
+        "",
+        "title provider amount date status portal",
+        "title provider date category",
+        "title provider category date time status",
+        "title provider category details date status",
+        "title provider category date status",
+        "title provider category phone address",
+        "title provider category date",
+      ][t] + " notes";
+  let choices = {
+    status: [
+      null,
+      ["Unpaid", "Paid"],
+      null,
+      ["Scheduled", "Completed", "Cancelled"],
+      ["Active", "Inactive"],
+      ["Pending", "Completed"],
+    ][t],
+    category:
+      t === 3
+        ? ["Appointment", "Bloodwork"]
+        : t === 4
+          ? ["Medication", "Glasses"]
+          : null,
+  };
+  popup(
+    id ? "Edit item" : t === 7 ? "Upload Document" : names[t],
+    `<form>${t === 7 ? `<label>${id ? "Replace file (optional)" : "PDF, JPG or PNG"}<input type=file name=file accept=".pdf,.jpg,.jpeg,.png" ${id ? "" : "required"} onchange="if(!this.form.elements.title.value)this.form.elements.title.value=this.files[0]?.name||''"></label>` : ""}${fields
+      .split(" ")
+      .map(
+        (k) =>
+          `<label>${k === "date" ? { 1: "Due date", 4: "Refill or expiration date", 5: "Deadline" }[t] || "Date" : k === "title" && t === 6 ? "Name" : k === "provider" && t === 6 ? "Practice" : labels[k]}${choices[k] ? `<select name=${k}>${choices[k].map((v) => `<option ${v === r[k] ? "selected" : ""}>${v}</option>`).join("")}</select>` : k === "notes" ? `<textarea name=notes>${esc(r.notes)}</textarea>` : `<input name=${k} type=${{ amount: "number", date: "date", time: "time", portal: "url" }[k] || "text"} ${k === "amount" ? "min=0.01 step=0.01 required" : k === "portal" ? 'placeholder="https://" pattern="https://.+"' : k === "title" || k === "date" || (k === "provider" && t === 1) ? "required" : ""} value="${esc(r[k])}">`}</label>`,
+      )
+      .join("")}<button class=primary>Save</button></form>`,
+  );
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    let data = Object.fromEntries(new FormData(e.target));
+    if (!data.title.trim()) return alert("Enter a title.");
+    if (data.file) {
+      if (!data.file.name) delete data.file;
+      else {
+        let f = data.file,
+          h = Array.from(
+            new Uint8Array(await f.slice(0, 5).arrayBuffer()),
+          ).join(",");
+        if (
+          !f.size ||
+          !h.startsWith(
+            {
+              "image/png": "137,80,78,71",
+              "image/jpeg": "255,216,255",
+              "application/pdf": "37,80,68,70,45",
+            }[f.type],
+          )
+        )
+          return alert("Choose a valid PDF, JPG or PNG.");
+      }
+    }
+    if (data.portal) {
+      try {
+        if (new URL(data.portal).protocol !== "https:") throw Error();
+      } catch {
+        return alert("Use a valid HTTPS link.");
+      }
+    }
+    commitItems((s) =>
+      s.put({ ...r, ...data, ...(data.file ? { sample: false } : {}) }),
+    );
+  };
+}
+function shift(n) {
+  month = day(
+    0,
+    new Date(+month.slice(0, 4), +month.slice(5) - 1 + n, 1),
+  ).slice(0, 7);
+  picked = "";
+  content();
+}
+function calendar() {
+  let start = month + "-01",
+    date = new Date(start + "T12:00"),
+    list = sorted().filter((r) => r.date.startsWith(month));
+  A.innerHTML += `<section><div class=bar><button aria-label="Previous month" onclick="shift(-1)">${I("chevron-left")}</button><h2>${fmt(start, { month: "long", year: "numeric" })}</h2><button aria-label="Next month" onclick="shift(1)">${I("chevron-right")}</button></div><div class=grid>${[..."SMTWTFS"].map((x) => "<b>" + x + "</b>").join("")}${"<i></i>".repeat(date.getDay())}${Array.from(
+    { length: 31 },
+    (_, i) => day(i, new Date(date)),
+  )
+    .filter((s) => s.startsWith(month))
+    .map(
+      (s) =>
+        `<button class="${s === picked ? "selected" : ""} ${s === day() ? "today" : ""} ${list.some((r) => r.date === s) ? "dot" : ""}" onclick="picked=picked==='${s}'?'':'${s}';content()">${+s.slice(-2)}</button>`,
+    )
+    .join(
+      "",
+    )}</div></section><section><h2>${picked ? fmt(picked) : "Monthly deadlines"}</h2>${show(
+    list.filter((r) => !picked || r.date === picked),
+    "due",
+  )}</section>`;
+}
+setInterval(() => {
+  if (today !== day() && !D.open && page !== 9) {
+    today = day();
+    render();
+  }
+}, 30000);
+function botany(k) {
+  let a = "",
+    colors = [
+      ["#537c61", "#789974", "#97af87"],
+      ["#a27648", "#bf9456", "#dbb579"],
+      ["#766693", "#9582ae", "#b59fc8"],
+    ][k];
+  for (let j = 0; j < 4; j++) {
+    let x = 22 + j * 28,
+      y = [58, 22, 44, 10][j],
+      dx = 88 - x;
+    a += `<path d="M88 170 Q${x + 8} 95 ${x} ${y}" stroke="${colors[0]}" fill="none" stroke-width="1.4"/>`;
+    for (let i = 0; i < 9; i++) {
+      let t = i / 10,
+        X = x + 16 * t + (dx - 16) * t * t,
+        Y = y + (95 - y) * 2 * t + (y - 20) * t * t,
+        w = k === 2 && i < 5 ? 5 : k ? 7 : 12,
+        h = k === 2 && i < 5 ? 15 : 24 + i;
+      a += `<g transform="translate(${X} ${Y}) rotate(${(i % 2 ? 1 : -1) * (32 + i * 3) - 15})" opacity=".84"><path fill="${colors[(i + j) % 3]}" d="M0 0 Q${-w * 1.6} ${-h * 0.6} 0 -${h} Q${w * 1.4} ${-h * 0.55} 0 0"/><path stroke="#fff" opacity=".45" d="M0 0L0 -${h * 0.83}"/></g>`;
+    }
+    if (k === 1) {
+      for (let i = 0; i < 12; i++)
+        a += `<ellipse transform="translate(${x} ${y}) rotate(${30 * i})" cy="-12" rx="4.5" ry="11" fill="#fffcf0"/>`;
+      a += `<circle cx="${x}" cy="${y}" r="7" fill="#cd903b"/>`;
+    }
+  }
+  return `<svg class=art viewBox="-10 -20 150 180">${a}</svg>`;
+}
+
+document.addEventListener("click", (e) => {
+  if (
+    document.body.classList.contains("open") &&
+    !e.target.closest("aside,.mobile")
+  )
+    document.body.classList.remove("open");
+});
