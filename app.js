@@ -205,7 +205,7 @@ function searchAll(v) {
   content();
 }
 function content() {
-  A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
+  A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span><button class="primary" onclick="quickAdd()">${I("plus")} Add New</button>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
   if (!page) return dashboard();
   if (page === 8) return calendar();
   if (page === 9) {
@@ -365,6 +365,27 @@ function view(id) {
         "",
       )}<footer><button onclick="if(confirm('Delete this item permanently?'))commitItems(s=>s.delete(${id}))">${I("trash-2")} Delete</button>${r.file ? `<a download="${esc(r.file.name)}" href="${url}">Download</a>` : ""}<button class=primary onclick="edit(${r.t},${id})">${I("pencil")} Edit</button></footer>`,
   );
+}
+function quickAdd() {
+  const options = [
+    [3, "calendar-days", "Appointment", "Appointment"],
+    [3, "calendar-days", "Bloodwork or lab order", "Bloodwork"],
+    [1, "receipt-text", "Medical bill"],
+    [2, "folder-heart", "Medical record"],
+    [4, "pill", "Prescription"],
+    [5, "clipboard-list", "Referral"],
+    [6, "stethoscope", "Medical provider"],
+    [7, "upload", "Upload document"],
+  ];
+  popup("Add New", '<p>Choose what you want to add to your dashboard.</p>' +
+    options.map(([t, icon, label, category]) =>
+      `<button type="button" class="row" onclick="quickEdit(${t}, '${category || ""}')"><div class="symbol">${I(icon)}</div><div class="detail"><b>${label}</b></div>${I("chevron-right")}</button>`
+    ).join(""));
+}
+function quickEdit(t, category) {
+  edit(t);
+  const field = D.querySelector('select[name="category"]');
+  if (category && field) field.value = category;
 }
 function edit(t, id) {
   let r = rows.find((x) => x.id === id) || { t, date: day() },
