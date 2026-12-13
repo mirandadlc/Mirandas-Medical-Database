@@ -266,7 +266,8 @@ const panel = (title, p, html) =>
 function dashboard() {
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
-    docs = rows.filter((r) => r.t === 7).reverse();
+    docs = rows.filter((r) => r.t === 7).reverse(),
+    paid = rows.filter((r) => r.t === 1 && r.status === "Paid").sort((a,b) => (b.paidDate || "").localeCompare(a.paidDate || "") || b.id - a.id);
   A.innerHTML += `<div class="stats">${[
     [
       1,
@@ -296,7 +297,7 @@ function dashboard() {
     )
     .join(
       "",
-    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${panel("Outstanding bills", 1, show(bills().slice(0, 3), "bill") + `<div class="total">Total outstanding <b>${sum()}</b></div>`)}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
 }
 function flag(r) {
   if (!active(r)) return esc(r.status || "");
@@ -315,7 +316,7 @@ function show(list, mode) {
         let bill = r.t === 1,
           d = r.date ? fmt(r.date) : "",
           due = mode === "due";
-        return `<button class="row" onclick="view(${r.id})">${due ? `<div class=tile>${fmt(r.date, { month: "short" })}<b>${Number(r.date.slice(-2))}</b></div>` : `<div class="symbol s${r.t}">${I(bill ? (r.category === "Vision" ? "glasses" : r.category === "Lab work" ? "flask-conical" : "hospital") : r.file ? "file-text" : ico[r.t])}</div>`}<div class=detail><b>${esc(bill ? r.provider + (due ? " bill" : "") : r.title)}</b><small>${esc(due ? (bill ? r.title : r.provider) : bill ? "Due " + d : [r.provider, r.category, page === 0 ? "" : d, r.time].filter(Boolean).join(" · "))}</small></div><div class=end>${bill && !due ? "<b>" + money(r.amount) + "</b>" : ""}${mode === "bill" && r.date >= day() ? "<em class=soon>Unpaid</em>" : page === 0 && r.file ? d : flag(r)}</div>${I("chevron-right")}</button>`;
+        return `<button class="row" onclick="view(${r.id})">${due ? `<div class=tile>${fmt(r.date, { month: "short" })}<b>${Number(r.date.slice(-2))}</b></div>` : `<div class="symbol s${r.t}">${I(bill ? (r.category === "Vision" ? "glasses" : r.category === "Lab work" ? "flask-conical" : "hospital") : r.file ? "file-text" : ico[r.t])}</div>`}<div class=detail><b>${esc(bill ? r.provider + (due ? " bill" : "") : r.title)}</b><small>${esc(due ? (bill ? r.title : r.provider) : bill ? (mode === "history" || r.status === "Paid" ? [r.title, r.paidDate ? "Paid " + fmt(r.paidDate) : "Payment date not recorded"].filter(Boolean).join(" · ") : "Due " + d) : [r.provider, r.category, page === 0 ? "" : d, r.time].filter(Boolean).join(" · "))}</small></div><div class=end>${bill && !due ? "<b>" + money(r.amount) + "</b>" : ""}${mode === "bill" && r.date >= day() ? "<em class=soon>Unpaid</em>" : page === 0 && r.file ? d : flag(r)}</div>${I("chevron-right")}</button>`;
       })
       .join("") || "<p>No items to show.</p>"
   );
@@ -341,6 +342,7 @@ const labels = {
   date: "Date",
   status: "Status",
   amount: "Amount ($)",
+  paidDate: "Payment date (optional)",
   portal: "Payment portal",
   notes: "Notes",
   time: "Time",
@@ -392,7 +394,7 @@ function edit(t, id) {
     fields =
       [
         "",
-        "title provider amount date status portal",
+        "title provider amount date status paidDate portal",
         "title provider date category",
         "title provider category date time status",
         "title provider category details date status",
@@ -422,7 +424,7 @@ function edit(t, id) {
       .split(" ")
       .map(
         (k) =>
-          `<label>${k === "date" ? { 1: "Due date", 4: "Refill or expiration date", 5: "Deadline" }[t] || "Date" : k === "title" && t === 6 ? "Name" : k === "provider" && t === 6 ? "Practice" : labels[k]}${choices[k] ? `<select name=${k}>${choices[k].map((v) => `<option ${v === r[k] ? "selected" : ""}>${v}</option>`).join("")}</select>` : k === "notes" ? `<textarea name=notes>${esc(r.notes)}</textarea>` : `<input name=${k} type=${{ amount: "number", date: "date", time: "time", portal: "url" }[k] || "text"} ${k === "amount" ? "min=0.01 step=0.01 required" : k === "portal" ? 'placeholder="https://" pattern="https://.+"' : k === "title" || k === "date" || (k === "provider" && t === 1) ? "required" : ""} value="${esc(r[k])}">`}</label>`,
+          `<label>${k === "date" ? { 1: "Due date", 4: "Refill or expiration date", 5: "Deadline" }[t] || "Date" : k === "title" && t === 6 ? "Name" : k === "provider" && t === 6 ? "Practice" : labels[k]}${choices[k] ? `<select name=${k}>${choices[k].map((v) => `<option ${v === r[k] ? "selected" : ""}>${v}</option>`).join("")}</select>` : k === "notes" ? `<textarea name=notes>${esc(r.notes)}</textarea>` : `<input name=${k} type=${{ amount: "number", date: "date", paidDate: "date", time: "time", portal: "url" }[k] || "text"} ${k === "amount" ? "min=0.01 step=0.01 required" : k === "portal" ? 'placeholder="https://" pattern="https://.+"' : k === "title" || k === "date" || (k === "provider" && t === 1) ? "required" : ""} value="${esc(r[k])}">`}</label>`,
       )
       .join("")}<button class=primary>Save</button></form>`,
   );
@@ -430,6 +432,7 @@ function edit(t, id) {
     e.preventDefault();
     let data = Object.fromEntries(new FormData(e.target));
     if (!data.title.trim()) return alert("Enter a title.");
+    if (t === 1 && data.status !== "Paid") data.paidDate = "";
     if (data.file) {
       if (!data.file.name) delete data.file;
       else {
