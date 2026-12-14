@@ -77,33 +77,11 @@ db.onupgradeneeded = () => {
   seed(1, "Blood panel", "Evergreen Labs", 4, "Lab work", "Unpaid", 84.5);
   seed(1, "Eye exam", "Clearview Optical", 9, "Vision", "Unpaid", 75);
   seed(1, "Dental cleaning", "Maple Dental", -15, "Dental", "Paid", 95);
-  seed(
-    3,
-    "Annual physical",
-    "Dr. Olivia Bennett",
-    2,
-    "Appointment",
-    "Scheduled",
-  );
-  seed(3, "Fasting bloodwork", "Evergreen Labs", 7, "Bloodwork", "Scheduled");
-  seed(
-    3,
-    "Vision checkup",
-    "Clearview Optical",
-    18,
-    "Appointment",
-    "Scheduled",
-  );
-  seed(4, "Cetirizine refill", "Dr. Olivia Bennett", 5, "Medication", "Active");
+  store.add({ t: 3, title: "Physical therapy", provider: "Physical therapy clinic", date: "2026-12-16", time: "07:00", category: "Appointment", status: "Scheduled", sample: true });
+  store.add({ t: 3, title: "Complete bloodwork", provider: "Laboratory", date: "2026-12-31", category: "Bloodwork", status: "Scheduled", notes: "Complete ordered laboratory tests before follow-up. Demonstration entry.", sample: true });
+  store.add({ t: 3, title: "Specialist follow-up", provider: "Specialist clinic", date: "2027-01-04", time: "09:00", category: "Appointment", status: "Scheduled", sample: true });
+  store.add({ t: 4, title: "Levothyroxine", provider: "Prescribing clinic", category: "Medication", status: "Active", sample: true });
   seed(4, "Distance glasses", "Clearview Optical", 120, "Glasses", "Active");
-  seed(
-    5,
-    "Dermatology referral",
-    "Dr. Lily Reed",
-    21,
-    "Dermatology",
-    "Pending",
-  );
   seed(6, "Dr. Olivia Bennett", "Willow Creek Clinic", 0, "Primary care");
   ["Complete blood count", "Visit summary", "Vision prescription"].forEach(
     (title, i) => {
