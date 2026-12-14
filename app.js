@@ -190,7 +190,7 @@ function content() {
     A.innerHTML += ["The Problem", "The Solution", "Did It Work?"]
       .map((title) => {
         let r = rows.find((r) => r.title === title && r.t === 9);
-        return `<section><h2>${title}</h2><textarea aria-label="${title}" placeholder="Write here…">${esc(r?.notes)}</textarea><button class=primary onclick="saveText()">Save writing</button></section>`;
+        return `<section><h2>${title}</h2>${title === "The Problem" ? projectImpact() : title === "The Solution" ? projectSolution() : ""}<textarea aria-label="${title}" placeholder="${title === "The Problem" ? "The problem:\nHow I found it:\nWhat fixed looks like:" : title === "Did It Work?" ? "How it was used, and by whom:\nDid it fix the problem? How do I know?\nWhat I changed after testing:" : "Write here…"}">${esc(r?.notes)}</textarea><button class=primary onclick="saveText()">Save writing</button></section>`;
       })
       .join("");
     return;
@@ -226,6 +226,18 @@ function content() {
   ];
   A.innerHTML += `<div class="tools">${page === 1 ? "<b>" + sum() + " outstanding</b>" : ""}<select aria-label="Filter" onchange="filter=this.value;content()"><option value="">All items</option>${options.map((o) => `<option ${filter === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div><section>${show(list.filter((r) => !filter || [r.category, r.provider, r.status, names[r.t], r.date].includes(filter)))}</section>`;
 }
+function projectImpact() {
+  const stats = [
+    ["$17,590.10", "Total paid so far", "circle-dollar-sign"],
+    ["22", "Different medical providers", "stethoscope"],
+    ["7", "Different prescriptions", "pill"],
+    ["11", "Separate websites to manage", "files"],
+  ];
+  return `<div style="margin:18px 0"><p style="font-weight:600;color:var(--green)">The scale of my problem</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px">${stats.map(([value,label,icon]) => `<div style="background:#eef3eb;border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0"><div style="color:var(--green)">${I(icon)}</div><strong style="display:block;font:600 clamp(22px,3vw,30px) lora;overflow-wrap:anywhere;margin:8px 0">${value}</strong><span>${label}</span></div>`).join("")}</div><small>Personal aggregate figures supplied by the project creator. These are context for the project, not live dashboard totals.</small><h3>Why I came up with this</h3><p>I'm very disorganized and having to login into to 11 different websites to pay bills, view medical documents... etc its confusing.</p><p>I also get lots of paper work that I end up loosing.</p></div>`;
+}
+function projectSolution() {
+  return `<div style="margin:16px 0"><p>I added a file uploader so I can upload my documents, x ray scans, orders, referrals.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px"><div style="background:#eef3eb;border-radius:12px;padding:14px">${I("files")}<h3>Document uploader</h3><p>Save PDFs and images; search, categorize and retrieve them.</p></div><div style="background:#eef3eb;border-radius:12px;padding:14px">${I("calendar-days")}<h3>Appointments &amp; deadlines</h3><p>Track medical visits, lab orders and upcoming tasks.</p></div><div style="background:#eef3eb;border-radius:12px;padding:14px">${I("receipt-text")}<h3>Payment tracking</h3><p>See unpaid balances, payment history and provider portal links.</p></div></div><p><small>Documents and entered records are stored locally in this browser. Upload only non-sensitive demo files on the public prototype.</small></p><button class="primary" onclick="go(0)">Open my medical dashboard ${I("arrow-right")}</button></div>`;
+}
 function saveText() {
   commitItems((s) =>
     document.querySelectorAll("textarea").forEach((e) => {
@@ -242,6 +254,7 @@ function saveText() {
 const panel = (title, p, html) =>
   `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
 function dashboard() {
+  A.innerHTML += `<div style="display:flex;justify-content:flex-end;margin:0 0 16px"><button onclick="go(9)">${I("info")} About this project ${I("arrow-right")}</button></div>`;
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
