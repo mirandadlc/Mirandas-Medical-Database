@@ -190,7 +190,7 @@ function content() {
     A.innerHTML += ["The Problem", "The Solution", "Did It Work?"]
       .map((title) => {
         let r = rows.find((r) => r.title === title && r.t === 9);
-        return `<section><h2>${title}</h2><textarea aria-label="${title}" placeholder="Write here…">${esc(r?.notes)}</textarea><button class=primary onclick="saveText()">Save writing</button></section>`;
+        return `<section><h2>${title}</h2>${title === "The Problem" ? projectImpact() : title === "The Solution" ? projectSolution() : ""}<textarea aria-label="${title}" placeholder="${title === "The Problem" ? "The problem:&#10;How I found it:&#10;What fixed looks like:" : title === "Did It Work?" ? "How it was used:&#10;Did it solve the problem?&#10;What I changed:" : "Write here…"}">${esc(r?.notes)}</textarea><button class=primary onclick="saveText()">Save writing</button></section>`;
       })
       .join("");
     return;
@@ -226,6 +226,18 @@ function content() {
   ];
   A.innerHTML += `<div class="tools">${page === 1 ? "<b>" + sum() + " outstanding</b>" : ""}<select aria-label="Filter" onchange="filter=this.value;content()"><option value="">All items</option>${options.map((o) => `<option ${filter === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div><section>${show(list.filter((r) => !filter || [r.category, r.provider, r.status, names[r.t], r.date].includes(filter)))}</section>`;
 }
+function projectImpact() {
+  const stats = [
+    ["$17,590.10", "Total medical payments so far"],
+    ["22", "Different medical providers"],
+    ["7", "Different prescriptions"],
+    ["11", "Separate healthcare websites"],
+  ];
+  return `<div style="margin:18px 0"><h3>My healthcare in numbers</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:14px 0">${stats.map(([value,label]) => `<div style="background:#eef3eb;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0"><strong style="display:block;color:var(--green);font:600 clamp(22px,3vw,30px) lora;overflow-wrap:anywhere;margin-bottom:8px">${value}</strong><span>${label}</span></div>`).join("")}</div><small>Personal historical figures supplied by the project creator, separate from the demo's recorded payments.</small><h3>Why I came up with this</h3><p>I'm very disorganized and having to log into 11 different websites to pay bills and view medical documents is confusing. I also get lots of paperwork that I end up losing.</p></div>`;
+}
+function projectSolution() {
+  return `<div style="margin:16px 0"><p>I added a file uploader so I can upload my documents, X-ray scans, orders and referrals.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:14px 0"><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Document storage</h3><p>Upload, organize and retrieve PDFs and images, including scans, orders and referrals.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Appointments and deadlines</h3><p>Track medical visits, lab orders, prescriptions and reminders.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Payment tracking</h3><p>Track bills, payment history, and links to payment portals in one place.</p></div></div><small>Records and files stay in the browser. The public prototype is intended for non-sensitive demo information.</small><p><button class="primary" onclick="go(0)">Open medical dashboard</button></p></div>`;
+}
 function saveText() {
   commitItems((s) =>
     document.querySelectorAll("textarea").forEach((e) => {
@@ -246,7 +258,6 @@ function dashboard() {
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
     paid = rows.filter((r) => r.t === 1 && r.status === "Paid").sort((a,b) => (b.paidDate || "").localeCompare(a.paidDate || "") || b.id - a.id);
-  A.innerHTML += `<section style="margin-bottom:22px"><h2>My healthcare in numbers</h2><p>Historical summary supplied for the class demonstration. Separate from the individual records entered in this database.</p><div class="total">Total medical expenses paid <b>${money(17590.10)}</b></div><div class="total">Different medical providers <b>22</b></div><div class="total">Different prescriptions <b>7</b></div></section>`;
   A.innerHTML += `<div class="stats">${[
     [
       1,
