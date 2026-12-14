@@ -246,6 +246,7 @@ function dashboard() {
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
     paid = rows.filter((r) => r.t === 1 && r.status === "Paid").sort((a,b) => (b.paidDate || "").localeCompare(a.paidDate || "") || b.id - a.id);
+  A.innerHTML += `<section style="margin-bottom:22px"><h2>My healthcare in numbers</h2><p>Historical summary supplied for the class demonstration. Separate from the individual records entered in this database.</p><div class="total">Total medical expenses paid <b>${money(17590.10)}</b></div><div class="total">Different medical providers <b>22</b></div><div class="total">Different prescriptions <b>7</b></div></section>`;
   A.innerHTML += `<div class="stats">${[
     [
       1,
@@ -275,7 +276,7 @@ function dashboard() {
     )
     .join(
       "",
-    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
 }
 function flag(r) {
   if (!active(r)) return esc(r.status || "");
