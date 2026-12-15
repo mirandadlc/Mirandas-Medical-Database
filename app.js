@@ -64,6 +64,7 @@ function addSampleData(store, existing = []) {
       amount,
       sample: true,
       ...(amount ? { portal: "https://example.com/" } : {}),
+      ...(status === "Paid" ? { paidDate: day(n) } : {}),
     });
   }
   seed(
@@ -84,14 +85,18 @@ function addSampleData(store, existing = []) {
   add({ t: 4, title: "Levothyroxine", provider: "Prescribing clinic", category: "Medication", status: "Active", sample: true });
   seed(4, "Distance glasses", "Clearview Optical", 120, "Glasses", "Active");
   seed(6, "Dr. Olivia Bennett", "Willow Creek Clinic", 0, "Primary care");
-  ["Complete blood count", "Visit summary", "Vision prescription"].forEach(
+  seed(5, "Orthodontist referral", "Orthodontic clinic", 21, "Orthodontics", "Pending");
+  seed(1, "Physical therapy visit", "Physical therapy clinic", -10, "Therapy", "Paid", 110);
+  seed(1, "Hospital visit", "Hospital billing office", 6, "Hospital visit", "Unpaid", 240);
+  ["Bloodwork order", "Prior medical records", "Glasses prescription", "Orthodontist referral"].forEach(
     (title, i) => {
       let provider = [
-          "Evergreen Labs",
-          "Willow Creek Clinic",
-          "Clearview Optical",
+          "Laboratory",
+          "Medical records office",
+          "Vision clinic",
+          "Orthodontic clinic",
         ][i],
-        category = ["Lab results", "Clinical notes", "Vision"][i];
+        category = ["Lab order", "Archived records", "Vision", "Referral"][i];
       seed(2, title, provider, -2 - i * 6, category);
       let canvas = document.createElement("canvas");
       canvas.width = 900;
@@ -106,9 +111,10 @@ function addSampleData(store, existing = []) {
         title,
         fmt(day(-2 - i * 6)),
         [
-          "Hemoglobin 13.5 g/dL",
-          "Routine wellness visit",
-          "OD −1.00   OS −1.25",
+          "Example order — no actual results",
+          "Example archive — no patient information",
+          "Example prescription — no measurements",
+          "Example referral — no patient information",
         ][i],
         "Fictional sample",
       ].forEach((s, j) => c.fillText(s, 50, 85 + j * 85));
@@ -276,8 +282,8 @@ function saveText() {
 const panel = (title, p, html) =>
   `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
 function dashboard() {
-  A.innerHTML += `<div style="display:flex;justify-content:flex-end;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
-  if (!rows.some(r => r.sample)) A.innerHTML += `<section><h2>Fictional demonstration data</h2><p>Restore the example bills, appointments, prescriptions, and documents without deleting any existing records.</p><button class="primary" onclick="restoreSampleData()">Restore sample data</button></section>`;
+  A.innerHTML += `<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 16px"><button type="button" onclick="restoreSampleData()">Load sample data</button><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
+
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
@@ -311,7 +317,7 @@ function dashboard() {
     )
     .join(
       "",
-    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Upcoming appointments &amp; bloodwork", 3, show(ap.slice(0, 4), "due"))}${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
 }
 function flag(r) {
   if (!active(r)) return esc(r.status || "");
