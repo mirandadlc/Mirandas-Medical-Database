@@ -160,10 +160,12 @@ function restoreSampleData() {
 }
 db.onerror = () => alert("Enable browser storage to use this database.");
 db.onsuccess = () => refresh();
+const demoPaymentPage = "https://www.sapphirephysicaltherapy.com/pay-your-bill-1";
+const isImportedDemoBill = r => r.t === 1 && r.sample === true && (r.provider === "Cedar Grove Medical (fictional demo)" || r.notes === "Imported from fictional sample email.");
 function refresh() {
   let r = db.result.transaction("items").objectStore("items").getAll();
   r.onsuccess = () => {
-    rows = r.result;
+    rows = r.result.map(r => isImportedDemoBill(r) && r.portal === "https://example.com/" ? {...r, portal: demoPaymentPage} : r);
     render();
   };
 }
@@ -285,6 +287,7 @@ function dashboard() {
   A.innerHTML += `<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
 
   let due = sorted(),
+    dashboardDue = due.filter(r => !isImportedDemoBill(r)),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
     paid = rows.filter((r) => r.t === 1 && r.status === "Paid").sort((a,b) => (b.paidDate || "").localeCompare(a.paidDate || "") || b.id - a.id);
@@ -299,7 +302,7 @@ function dashboard() {
     [
       11,
       "Upcoming deadlines",
-      due.filter((r) => r.date >= day() && r.date <= day(7)).length,
+      dashboardDue.filter((r) => r.date >= day() && r.date <= day(7)).length,
       "In the next 7 days",
       "clock-3",
     ],
@@ -317,7 +320,7 @@ function dashboard() {
     )
     .join(
       "",
-    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(due.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Upcoming appointments &amp; bloodwork", 3, show(ap.slice(0, 4), "due"))}${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+    )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(dashboardDue.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Upcoming appointments &amp; bloodwork", 3, show(ap.slice(0, 4), "due"))}${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
 }
 function flag(r) {
   if (!active(r)) return esc(r.status || "");
@@ -352,7 +355,7 @@ D.onclose = () => {
 function privacy() {
   popup(
     "Miranda’s Medical Database",
-    `<p>Records and files stay in this browser on this device. Anyone using this browser profile can see them. Clearing site data deletes them. Keep separate copies.</p><p>Sample entries are fictional. Sample payment links lead to example.com.</p><button onclick="if(confirm('Remove all fictional samples, including edited samples?'))commitItems(s=>rows.filter(r=>r.sample).forEach(r=>s.delete(r.id)))">Remove sample data</button> <button class="primary" onclick="restoreSampleData()">Restore sample data</button>`,
+    `<p>Records and files stay in this browser on this device. Anyone using this browser profile can see them. Clearing site data deletes them. Keep separate copies.</p><p>Sample entries are fictional. Most sample payment links lead to example.com; the imported demo bill links to a real clinic billing page for illustration only. Do not make a payment for a sample bill.</p><button onclick="if(confirm('Remove all fictional samples, including edited samples?'))commitItems(s=>rows.filter(r=>r.sample).forEach(r=>s.delete(r.id)))">Remove sample data</button> <button class="primary" onclick="restoreSampleData()">Restore sample data</button>`,
   );
 }
 const labels = {
@@ -375,7 +378,7 @@ function view(id) {
   if (r.file) url = URL.createObjectURL(r.file);
   popup(
     r.title,
-    `${r.sample ? "<p>Fictional sample</p>" : ""}${r.file ? (r.file.type === "application/pdf" ? `<iframe title="PDF" src="${url}"></iframe>` : `<img src="${url}" alt="Document">`) : ""}${Object.keys(
+    `${r.sample ? "<p>Fictional sample</p>" : ""}${isImportedDemoBill(r) ? "<p><small>The payment link opens an unrelated real clinic’s public billing page for demonstration only. No payment is due.</small></p>" : ""}${r.file ? (r.file.type === "application/pdf" ? `<iframe title="PDF" src="${url}"></iframe>` : `<img src="${url}" alt="Document">`) : ""}${Object.keys(
       labels,
     )
       .filter((k) => k !== "title" && r[k])
@@ -436,7 +439,7 @@ function extractBillingEmail(raw) {
 }
 
 function demoBillingEmail() {
-  return "From: Cedar Grove Medical (fictional demo) <billing@example.com>\nSubject: Physical therapy billing statement\nProvider: Cedar Grove Medical (fictional demo)\nAmount due: $142.50\nDue date: " + fmt(day(4), {month:"long",day:"numeric",year:"numeric"}) + "\nStatus: Unpaid\nPayment portal: https://example.com/\n\nThis is a fictional billing email for the class demonstration.";
+  return "From: Cedar Grove Medical (fictional demo) <billing@example.com>\nSubject: Physical therapy billing statement\nProvider: Cedar Grove Medical (fictional demo)\nAmount due: $142.50\nDue date: " + fmt(day(4), {month:"long",day:"numeric",year:"numeric"}) + "\nStatus: Unpaid\nPayment portal: " + demoPaymentPage + "\n\nThis is a fictional billing email for the class demonstration. The external clinic link is an illustration only; no payment is due.";
 }
 function importBillingEmail() {
   popup("Import from Email", '<p>Paste a plain-text billing email or load a fictional example. No inbox connection, server upload or email account access is needed.</p><form id="email-import"><button type="button" onclick="this.form.elements.email.value=demoBillingEmail();this.form.elements.keepSource.checked=true">Load fictional sample email</button><label>Billing email<textarea name="email" required rows="10" maxlength="40000" placeholder="Paste a billing email here"></textarea></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="keepSource" style="width:auto"> Keep original email text with the bill (stored in this browser)</label><p><small>Use fictional information for this public prototype. Extraction uses simple text patterns. Review all fields before saving.</small></p><button class="primary" type="submit">Extract bill details</button></form>');
