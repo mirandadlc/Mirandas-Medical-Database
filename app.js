@@ -46,14 +46,15 @@ let page = 0,
   filter = "",
   q = "",
   today = day();
-const db = indexedDB.open("miranda", 1);
-db.onupgradeneeded = () => {
-  let store = db.result.createObjectStore("items", {
-    keyPath: "id",
-    autoIncrement: true,
-  });
+const db = indexedDB.open("miranda", 2);
+function addSampleData(store, existing = []) {
+  const add = (record) => {
+    if (existing.some(r => r.t === record.t && r.title === record.title && r.provider === record.provider)) return;
+    store.add(record);
+    existing.push(record);
+  };
   function seed(t, title, provider, n, category, status, amount) {
-    store.add({
+    add({
       t,
       title,
       provider,
@@ -77,10 +78,10 @@ db.onupgradeneeded = () => {
   seed(1, "Blood panel", "Evergreen Labs", 4, "Lab work", "Unpaid", 84.5);
   seed(1, "Eye exam", "Clearview Optical", 9, "Vision", "Unpaid", 75);
   seed(1, "Dental cleaning", "Maple Dental", -15, "Dental", "Paid", 95);
-  store.add({ t: 3, title: "Physical therapy", provider: "Physical therapy clinic", date: "2026-12-16", time: "07:00", category: "Appointment", status: "Scheduled", sample: true });
-  store.add({ t: 3, title: "Complete bloodwork", provider: "Laboratory", date: "2026-12-31", category: "Bloodwork", status: "Scheduled", notes: "Complete ordered laboratory tests before follow-up. Demonstration entry.", sample: true });
-  store.add({ t: 3, title: "Specialist follow-up", provider: "Specialist clinic", date: "2027-01-04", time: "09:00", category: "Appointment", status: "Scheduled", sample: true });
-  store.add({ t: 4, title: "Levothyroxine", provider: "Prescribing clinic", category: "Medication", status: "Active", sample: true });
+  add({ t: 3, title: "Physical therapy", provider: "Physical therapy clinic", date: "2026-12-16", time: "07:00", category: "Appointment", status: "Scheduled", sample: true });
+  add({ t: 3, title: "Complete bloodwork", provider: "Laboratory", date: "2026-12-31", category: "Bloodwork", status: "Scheduled", notes: "Complete ordered laboratory tests before follow-up. Demonstration entry.", sample: true });
+  add({ t: 3, title: "Specialist follow-up", provider: "Specialist clinic", date: "2027-01-04", time: "09:00", category: "Appointment", status: "Scheduled", sample: true });
+  add({ t: 4, title: "Levothyroxine", provider: "Prescribing clinic", category: "Medication", status: "Active", sample: true });
   seed(4, "Distance glasses", "Clearview Optical", 120, "Glasses", "Active");
   seed(6, "Dr. Olivia Bennett", "Willow Creek Clinic", 0, "Primary care");
   ["Complete blood count", "Visit summary", "Vision prescription"].forEach(
@@ -111,7 +112,7 @@ db.onupgradeneeded = () => {
         ][i],
         "Fictional sample",
       ].forEach((s, j) => c.fillText(s, 50, 85 + j * 85));
-      store.add({
+      add({
         t: 7,
         title,
         provider,
@@ -130,7 +131,27 @@ db.onupgradeneeded = () => {
       });
     },
   );
+}
+db.onupgradeneeded = (event) => {
+  if (event.oldVersion === 0) {
+    const store = db.result.createObjectStore("items", {keyPath:"id", autoIncrement:true});
+    addSampleData(store);
+  } else {
+    const store = event.target.transaction.objectStore("items");
+    const count = store.count();
+    count.onsuccess = () => {
+      if (count.result === 0) addSampleData(store);
+    };
+  }
 };
+db.onblocked = () => alert("Close other tabs of this dashboard and refresh to finish the sample-data update.");
+function restoreSampleData() {
+  if (!confirm("Restore missing fictional sample entries? Your existing records will be kept.")) return;
+  commitItems(store => {
+    const request = store.getAll();
+    request.onsuccess = () => addSampleData(store, request.result);
+  });
+}
 db.onerror = () => alert("Enable browser storage to use this database.");
 db.onsuccess = () => refresh();
 function refresh() {
@@ -256,6 +277,7 @@ const panel = (title, p, html) =>
   `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
 function dashboard() {
   A.innerHTML += `<div style="display:flex;justify-content:flex-end;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
+  if (!rows.some(r => r.sample)) A.innerHTML += `<section><h2>Fictional demonstration data</h2><p>Restore the example bills, appointments, prescriptions, and documents without deleting any existing records.</p><button class="primary" onclick="restoreSampleData()">Restore sample data</button></section>`;
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
@@ -316,7 +338,7 @@ function show(list, mode) {
 
 function popup(title, html) {
   D.innerHTML = `<div class=bar><h2>${esc(title)}</h2><button aria-label="Close" onclick="D.close()">${I("x")}</button></div>${html}`;
-  D.showModal();
+  if (!D.open) D.showModal();
 }
 D.onclose = () => {
   if (url) URL.revokeObjectURL(url);
@@ -324,7 +346,7 @@ D.onclose = () => {
 function privacy() {
   popup(
     "Miranda’s Medical Database",
-    `<p>Records and files stay in this browser on this device. Anyone using this browser profile can see them. Clearing site data deletes them. Keep separate copies.</p><p>Sample entries are fictional. Sample payment links lead to example.com.</p><button onclick="if(confirm('Remove all fictional samples, including edited samples?'))commitItems(s=>rows.filter(r=>r.sample).forEach(r=>s.delete(r.id)))">Remove sample data</button>`,
+    `<p>Records and files stay in this browser on this device. Anyone using this browser profile can see them. Clearing site data deletes them. Keep separate copies.</p><p>Sample entries are fictional. Sample payment links lead to example.com.</p><button onclick="if(confirm('Remove all fictional samples, including edited samples?'))commitItems(s=>rows.filter(r=>r.sample).forEach(r=>s.delete(r.id)))">Remove sample data</button> <button class="primary" onclick="restoreSampleData()">Restore sample data</button>`,
   );
 }
 const labels = {
