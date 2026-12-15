@@ -434,16 +434,25 @@ function extractBillingEmail(raw) {
 function demoBillingEmail() {
   return "From: Cedar Grove Medical (fictional demo) <billing@example.com>\nSubject: Physical therapy billing statement\nProvider: Cedar Grove Medical (fictional demo)\nAmount due: $142.50\nDue date: " + fmt(day(4), {month:"long",day:"numeric",year:"numeric"}) + "\nStatus: Unpaid\nPayment portal: " + demoPaymentPage + "\n\nThis is a fictional billing email for the class demonstration. The external clinic link is an illustration only; no payment is due.";
 }
+
+function reviewBillingEmail(raw, keepSource = true) {
+  const sample = raw.trim() === demoBillingEmail().trim();
+  const data = extractBillingEmail(raw);
+  edit(1, undefined, {...data, sample, notes:sample?"Imported from fictional sample email.":"Imported from pasted email. Verify all billing details.", ...(keepSource?{sourceEmail:raw}:{})});
+}
 function importBillingEmail() {
-  popup("Import from Email", '<p>Paste a plain-text billing email or load a fictional example. No inbox connection, server upload or email account access is needed.</p><form id="email-import"><button type="button" onclick="this.form.elements.email.value=demoBillingEmail();this.form.elements.keepSource.checked=true">Load fictional sample email</button><label>Billing email<textarea name="email" required rows="10" maxlength="40000" placeholder="Paste a billing email here"></textarea></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="keepSource" style="width:auto"> Keep original email text with the bill (stored in this browser)</label><p><small>Use fictional information for this public prototype. Extraction uses simple text patterns. Review all fields before saving.</small></p><button class="primary" type="submit">Extract bill details</button></form>');
-  $("#email-import").onsubmit = (e) => {
+  popup("Import from Email", `<p>Choose how to import a billing email.</p><section style="margin:12px 0;padding:16px;background:#eef3eb;border-radius:12px"><h3 style="margin-top:0">Gmail demo</h3><p>Connect to a simulated inbox with fictional messages. No actual Gmail account or sign-in is required.</p><button type="button" class="primary" onclick="connectDemoInbox()">Connect demo Gmail account</button></section><form id="email-import"><label>Or paste a billing email<textarea name="email" required rows="6" maxlength="40000" placeholder="Paste a billing email here"></textarea></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="keepSource" style="width:auto"> Keep original email text with the bill</label><button type="button" onclick="this.form.elements.email.value=demoBillingEmail();this.form.elements.keepSource.checked=true">Load fictional sample email</button><p><small>Use fictional information for this public prototype. Review extracted fields before saving.</small></p><button class="primary" type="submit">Extract bill details</button></form>`);
+  $("#email-import").onsubmit = e => {
     e.preventDefault();
-    const raw=e.target.elements.email.value.trim();
-    if(!raw) return;
-    const sample=raw===demoBillingEmail().trim();
-    const data=extractBillingEmail(raw);
-    edit(1, undefined, {...data, sample, notes:sample?"Imported from fictional sample email.":"Imported from pasted email. Verify all billing details.", ...(e.target.elements.keepSource.checked?{sourceEmail:raw}:{})});
+    const raw = e.target.elements.email.value.trim();
+    if(raw) reviewBillingEmail(raw,e.target.elements.keepSource.checked);
   };
+}
+function connectDemoInbox() {
+  popup("Gmail demo inbox", `<div style="background:#eef3eb;border-radius:12px;padding:14px;margin:12px 0"><strong>Demo account connected</strong><p style="margin:6px 0">medical-demo@example.com</p><small>Simulated connection · No real email access</small></div><div class="bar"><h3>Inbox · 3 messages</h3><button type="button" onclick="importBillingEmail()">Disconnect</button></div><p><small>One billing email found. Select it to review and import.</small></p><button type="button" class="row" onclick="openDemoBillingMessage()"><div class="symbol">${I("receipt-text")}</div><div class="detail"><b>Cedar Grove Medical</b><small>Physical therapy billing statement · $142.50 due</small></div><span>View bill</span>${I("chevron-right")}</button><div class="row"><div class="symbol">${I("calendar-days")}</div><div class="detail"><b>Evergreen Labs</b><small>Appointment confirmation · Not a bill</small></div></div><div class="row"><div class="symbol">${I("info")}</div><div class="detail"><b>Willow Creek Clinic</b><small>Office hours update · Not a bill</small></div></div><p><small>All messages and the account are fictional examples.</small></p>`);
+}
+function openDemoBillingMessage() {
+  popup("Physical therapy billing statement", `<p><small>Fictional email · From demo inbox</small></p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#f4f6f1;padding:16px;border-radius:12px">${esc(demoBillingEmail())}</pre><footer><button type="button" onclick="connectDemoInbox()">Back to inbox</button><button type="button" class="primary" onclick="reviewBillingEmail(demoBillingEmail(),true)">Extract bill details</button></footer>`);
 }
 
 function edit(t, id, prefill) {
