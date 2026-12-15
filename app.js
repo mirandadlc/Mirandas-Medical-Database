@@ -277,7 +277,6 @@ const panel = (title, p, html) =>
 function dashboard() {
   A.innerHTML += `<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
 
-  A.innerHTML += `<section><h2>The solution</h2>${projectSolution()}</section>`;
   let due = sorted(),
     dashboardDue = due.filter(r => !isImportedDemoBill(r)),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
@@ -313,6 +312,7 @@ function dashboard() {
     .join(
       "",
     )}</div><div class="pair">${panel("Upcoming deadlines", 11, show(dashboardDue.slice(0, 4), "due"))}${`<section><div class="bar"><h2>Payment History</h2><button onclick="go(1);filter=\u0027Paid\u0027;content()">View all ${I("arrow-right")}</button></div>${show(paid.slice(0, 3), "history")}<div class="total">Total paid in recorded bills <b>${money(paid.reduce((total,r) => total + Math.round(Number(r.amount || 0)*100),0)/100)}</b></div></section>`}</div>${panel("Upcoming appointments &amp; bloodwork", 3, show(ap.slice(0, 4), "due"))}${panel("Recent documents", 7, show(docs.slice(0, 3)))}`;
+  A.innerHTML += `<section><h2>The solution</h2>${projectSolution()}</section>`;
   A.innerHTML += `<section id="did-it-work"><h2>Did it work?</h2><h3>How it was used, and by whom:</h3><p>Reflection to be added in my own words.</p><h3>Did it fix the problem? How do you know:</h3><p>Reflection to be added in my own words.</p><h3>What you changed after testing:</h3><p>Reflection to be added in my own words.</p></section><footer style="justify-content:center">Miranda De La Cruz · BMIS 235</footer>`;
 }
 function flag(r) {
