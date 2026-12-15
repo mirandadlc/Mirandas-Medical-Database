@@ -277,7 +277,7 @@ const panel = (title, p, html) =>
 function dashboard() {
   A.innerHTML += `<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
 
-  A.innerHTML += `<section><h2>The problem</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px;margin-top:12px"><div><h3>The problem</h3><p>When you're disorganized, managing healthcare information can feel overwhelming when medical bills, lab orders, and appointments are scattered across different patient portals and physical documents.</p></div><div><h3>How I found it</h3><p>This past year, I spent a lot of time at the doctor's office, so I racked up quite a few bills that I struggled to pay on time and ended up losing a lot of physical paperwork.</p></div><div><h3>What “fixed” looks like</h3><p>A centralized digital dashboard where I can easily access all my health records, payments, and appointment reminders in one organized place.</p></div></div></section><section><h2>The solution</h2>${projectSolution()}</section>`;
+  A.innerHTML += `<section><h2>The solution</h2>${projectSolution()}</section>`;
   let due = sorted(),
     dashboardDue = due.filter(r => !isImportedDemoBill(r)),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
