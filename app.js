@@ -193,7 +193,7 @@ function render() {
   $("aside").innerHTML =
     `<div class="brand">${I("heart-pulse")}<div>Miranda’s<small>Medical Database</small></div></div>${ico.map((n, i) => `${{ 0: "Overview", 1: "My health", 7: "Resources" }[i] ? `<label>${{ 0: "Overview", 1: "My health", 7: "Resources" }[i]}</label>` : ""}<button class="${page === i ? "selected" : ""}" onclick="go(${i})">${I(n)}${names[i]}</button>`).join("")}<button class="privacy" onclick="privacy()">${I("shield-check")}Stored locally</button>`;
   $("header").innerHTML =
-    `<button class="mobile" aria-label="Menu" onclick="document.body.classList.toggle('open')">${I("menu")}</button><div class="search">${I("search")}<input type=search placeholder="Search records, bills, and more..." aria-label="Search" value="${esc(q)}" oninput="searchAll(this.value)"></div><button class="primary" onclick="edit(7)">${I("upload")}<span>Upload Document</span></button><button aria-label="Notifications" class="bell ${sorted().some((r) => r.date <= day(7)) ? "dot" : ""}" onclick="go(11)">${I("bell")}</button><button class="avatar" onclick="privacy()">M</button>`;
+    `<button class="mobile" aria-label="Menu" onclick="document.body.classList.toggle('open')">${I("menu")}</button><div class="search">${I("search")}<input type=search placeholder="Search records, bills, and more..." aria-label="Search" value="${esc(q)}" oninput="searchAll(this.value)"></div><button class="primary" onclick="edit(7)">${I("upload")}<span>Upload Document</span></button><button class="primary" style="white-space:nowrap;flex-shrink:0" onclick="quickAdd()">${I("plus")} Add New</button><button aria-label="Notifications" class="bell ${sorted().some((r) => r.date <= day(7)) ? "dot" : ""}" onclick="go(11)">${I("bell")}</button><button class="avatar" onclick="privacy()">M</button>`;
   content();
 }
 function searchAll(v) {
@@ -204,7 +204,7 @@ function searchAll(v) {
   content();
 }
 function content() {
-  A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span><button class="primary" onclick="quickAdd()">${I("plus")} Add New</button>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
+  A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
   if (page === 1) A.querySelector(".heading").insertAdjacentHTML("beforeend", `<button class="primary" onclick="importBillingEmail()">${I("receipt-text")} Import from Email</button>`);
   if (!page) return dashboard();
   if (page === 8) return calendar();
