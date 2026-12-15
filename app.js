@@ -255,7 +255,7 @@ function saveText() {
 const panel = (title, p, html) =>
   `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
 function dashboard() {
-  A.innerHTML += `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 16px"><button class="primary" onclick="importBillingEmail()">${I("receipt-text")} Import from Email</button><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
+  A.innerHTML += `<div style="display:flex;justify-content:flex-end;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
