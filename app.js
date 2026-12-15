@@ -252,7 +252,7 @@ function projectImpact() {
     ["$17,590.10", "Total medical payments so far"],
     ["25", "Different medical providers"],
     ["7", "Different prescriptions"],
-    ["11", "Separate healthcare websites"],
+    ["11", "Patient portals"],
   ];
   return `<div style="margin:18px 0"><h3>My healthcare in numbers</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:14px 0">${stats.map(([value,label]) => `<div style="background:#eef3eb;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0"><strong style="display:block;color:var(--green);font:600 clamp(22px,3vw,30px) lora;overflow-wrap:anywhere;margin-bottom:8px">${value}</strong><span>${label}</span></div>`).join("")}</div><small>Personal historical figures supplied by the project creator, separate from the demo's recorded payments.</small><h3>Why I came up with this</h3><p>I'm very disorganized and having to log into 11 different websites to pay bills and view medical documents is confusing. I also get lots of paperwork that I end up losing.</p></div>`;
 }
