@@ -184,6 +184,7 @@ function searchAll(v) {
 }
 function content() {
   A.innerHTML = `<div class="heading"><h1>${names[page]}</h1>${page === 0 ? `<span>${I("calendar-days")}${fmt(day(), { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span><button class="primary" onclick="quickAdd()">${I("plus")} Add New</button>` : page <= 7 ? `<button class="primary" onclick="edit(${page})">${I("plus")}${page === 7 ? "Upload Document" : "Add " + ["", "bill", "record", "appointment", "prescription", "referral", "provider"][page]}</button>` : ""}</div>`;
+  if (page === 1) A.querySelector(".heading").insertAdjacentHTML("beforeend", `<button class="primary" onclick="importBillingEmail()">${I("receipt-text")} Import from Email</button>`);
   if (!page) return dashboard();
   if (page === 8) return calendar();
   if (page === 9) {
@@ -229,14 +230,14 @@ function content() {
 function projectImpact() {
   const stats = [
     ["$17,590.10", "Total medical payments so far"],
-    ["22", "Different medical providers"],
+    ["25", "Different medical providers"],
     ["7", "Different prescriptions"],
     ["11", "Separate healthcare websites"],
   ];
   return `<div style="margin:18px 0"><h3>My healthcare in numbers</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;margin:14px 0">${stats.map(([value,label]) => `<div style="background:#eef3eb;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0"><strong style="display:block;color:var(--green);font:600 clamp(22px,3vw,30px) lora;overflow-wrap:anywhere;margin-bottom:8px">${value}</strong><span>${label}</span></div>`).join("")}</div><small>Personal historical figures supplied by the project creator, separate from the demo's recorded payments.</small><h3>Why I came up with this</h3><p>I'm very disorganized and having to log into 11 different websites to pay bills and view medical documents is confusing. I also get lots of paperwork that I end up losing.</p></div>`;
 }
 function projectSolution() {
-  return `<div style="margin:16px 0"><p>I added a file uploader so I can upload my documents, X-ray scans, orders and referrals.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:14px 0"><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Document storage</h3><p>Upload, organize and retrieve PDFs and images, including scans, orders and referrals.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Appointments and deadlines</h3><p>Track medical visits, lab orders, prescriptions and reminders.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Payment tracking</h3><p>Track bills, payment history, and links to payment portals in one place.</p></div></div><small>Records and files stay in the browser. The public prototype is intended for non-sensitive demo information.</small><p><button class="primary" onclick="go(0)">Open medical dashboard</button></p></div>`;
+  return `<div style="margin:16px 0"><p>I added a file uploader so I can upload my documents, X-ray scans, orders and referrals.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:14px 0"><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Document storage</h3><p>Upload, organize and retrieve PDFs and images, including scans, orders and referrals.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Appointments and deadlines</h3><p>Track medical visits, lab orders, prescriptions and reminders.</p></div><div style="background:#eef3eb;border-radius:12px;padding:16px"><h3>Payment tracking</h3><p>Import billing emails, review the extracted details, and track bills, payment history, and deadlines in one place.</p></div></div><small>Records and files stay in the browser. The public prototype is intended for non-sensitive demo information.</small><p><button class="primary" onclick="go(0)">Open medical dashboard</button></p></div>`;
 }
 function saveText() {
   commitItems((s) =>
@@ -254,7 +255,7 @@ function saveText() {
 const panel = (title, p, html) =>
   `<section><div class="bar"><h2>${title}</h2><button onclick="go(${p})">View all ${I("arrow-right")}</button></div>${html}</section>`;
 function dashboard() {
-  A.innerHTML += `<div style="display:flex;justify-content:flex-end;margin:0 0 16px"><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
+  A.innerHTML += `<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 16px"><button class="primary" onclick="importBillingEmail()">${I("receipt-text")} Import from Email</button><a class="primary" href="presentation.html" style="text-decoration:none">Presentation ${I("arrow-right")}</a></div>`;
   let due = sorted(),
     ap = due.filter((r) => r.t === 3 && r.date >= day()),
     docs = rows.filter((r) => r.t === 7).reverse(),
@@ -356,7 +357,7 @@ function view(id) {
       )
       .join(
         "",
-      )}<footer><button onclick="if(confirm('Delete this item permanently?'))commitItems(s=>s.delete(${id}))">${I("trash-2")} Delete</button>${r.file ? `<a download="${esc(r.file.name)}" href="${url}">Download</a>` : ""}<button class=primary onclick="edit(${r.t},${id})">${I("pencil")} Edit</button></footer>`,
+      )}${r.sourceEmail ? `<details style="margin:14px 0"><summary>Original billing email</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.sourceEmail)}</pre></details>` : ""}<footer><button onclick="if(confirm('Delete this item permanently?'))commitItems(s=>s.delete(${id}))">${I("trash-2")} Delete</button>${r.file ? `<a download="${esc(r.file.name)}" href="${url}">Download</a>` : ""}<button class=primary onclick="edit(${r.t},${id})">${I("pencil")} Edit</button></footer>`,
   );
 }
 function quickAdd() {
@@ -380,8 +381,49 @@ function quickEdit(t, category) {
   const field = D.querySelector('select[name="category"]');
   if (category && field) field.value = category;
 }
-function edit(t, id) {
-  let r = rows.find((x) => x.id === id) || { t, date: day() },
+function extractBillingEmail(raw) {
+  const text=raw.replace(/\r\n?/g,"\n");
+  const get=(re)=>text.match(re)?.[1]?.trim()||"";
+  const from=get(/^From:[ \t]*(.+)$/im);
+  const provider=get(/^(?:Provider|Medical provider|Facility|Practice|Hospital|Clinic):[ \t]*(.+)$/im) || (from.includes("<") ? from.split("<")[0].trim().replace(/^"|"$/g,"") : "");
+  const title=get(/^Subject:[ \t]*(.+)$/im)||"Medical bill";
+  const amt=get(/\b(?:amount due|balance due|patient balance|total due|outstanding balance|amount paid)[ \t]*:?[ \t]*\$[ \t]*([\d,]+(?:\.\d{2})?)/i);
+  const amount=amt ? Number(amt.replace(/,/g,"")).toFixed(2) : "";
+  function parseDate(v) {
+    let m=v.match(/\b(\d{4})-(\d{2})-(\d{2})\b/),y,mo,d;
+    if(m) [,y,mo,d]=m;
+    else if((m=v.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/))) [,mo,d,y]=m;
+    else if((m=v.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t]+(\d{1,2})(?:st|nd|rd|th)?,?[ \t]+(\d{4})\b/i))) {
+      y=m[3];d=m[2];mo=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(m[1].slice(0,3).toLowerCase())+1;
+    } else return "";
+    const iso=String(y).padStart(4,"0")+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    const dt=new Date(iso+"T12:00:00Z");
+    return Number.isFinite(dt.getTime()) && dt.toISOString().slice(0,10)===iso ? iso : "";
+  }
+  const date=parseDate(get(/\b(?:payment due date|due date|payment deadline|pay by|due on|due by)[ \t]*:?[ \t]*([^\n]+)/i));
+  const status=/^(?:payment status|status):[ \t]*paid\b/im.test(text)?"Paid":"Unpaid";
+  const paidDate=status==="Paid"?parseDate(get(/^(?:payment date|paid on):[ \t]*(.+)$/im)):"";
+  const portal=get(/^(?:payment portal|payment link):[ \t]*(https:\/\/[^\s<>]+)/im);
+  return {title,provider,amount,date,status,paidDate,portal};
+}
+
+function demoBillingEmail() {
+  return "From: Cedar Grove Medical (fictional demo) <billing@example.com>\nSubject: Physical therapy billing statement\nProvider: Cedar Grove Medical (fictional demo)\nAmount due: $142.50\nDue date: " + fmt(day(4), {month:"long",day:"numeric",year:"numeric"}) + "\nStatus: Unpaid\nPayment portal: https://example.com/\n\nThis is a fictional billing email for the class demonstration.";
+}
+function importBillingEmail() {
+  popup("Import from Email", '<p>Paste a plain-text billing email or load a fictional example. No inbox connection, server upload or email account access is needed.</p><form id="email-import"><button type="button" onclick="this.form.elements.email.value=demoBillingEmail();this.form.elements.keepSource.checked=true">Load fictional sample email</button><label>Billing email<textarea name="email" required rows="10" maxlength="40000" placeholder="Paste a billing email here"></textarea></label><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" name="keepSource" style="width:auto"> Keep original email text with the bill (stored in this browser)</label><p><small>Use fictional information for this public prototype. Extraction uses simple text patterns. Review all fields before saving.</small></p><button class="primary" type="submit">Extract bill details</button></form>');
+  $("#email-import").onsubmit = (e) => {
+    e.preventDefault();
+    const raw=e.target.elements.email.value.trim();
+    if(!raw) return;
+    const sample=raw===demoBillingEmail().trim();
+    const data=extractBillingEmail(raw);
+    edit(1, undefined, {...data, sample, notes:sample?"Imported from fictional sample email.":"Imported from pasted email. Verify all billing details.", ...(e.target.elements.keepSource.checked?{sourceEmail:raw}:{})});
+  };
+}
+
+function edit(t, id, prefill) {
+  let r = rows.find((x) => x.id === id) || { t, date: day(), ...prefill },
     fields =
       [
         "",
@@ -410,14 +452,14 @@ function edit(t, id) {
           : null,
   };
   popup(
-    id ? "Edit item" : t === 7 ? "Upload Document" : names[t],
-    `<form>${t === 7 ? `<label>${id ? "Replace file (optional)" : "PDF, JPG or PNG"}<input type=file name=file accept=".pdf,.jpg,.jpeg,.png" ${id ? "" : "required"} onchange="if(!this.form.elements.title.value)this.form.elements.title.value=this.files[0]?.name||''"></label>` : ""}${fields
+    id ? "Edit item" : prefill ? "Review imported bill" : t === 7 ? "Upload Document" : names[t],
+    `<form>${prefill ? `<p>Review the extracted details and fill in missing fields. Confirm the amount, status, deadline and payment link before saving. ${prefill.sample ? "Fictional demo email." : "Information stays in this browser."}</p>` : ""}${t === 7 ? `<label>${id ? "Replace file (optional)" : "PDF, JPG or PNG"}<input type=file name=file accept=".pdf,.jpg,.jpeg,.png" ${id ? "" : "required"} onchange="if(!this.form.elements.title.value)this.form.elements.title.value=this.files[0]?.name||''"></label>` : ""}${fields
       .split(" ")
       .map(
         (k) =>
           `<label>${k === "date" ? { 1: "Due date", 4: "Refill or expiration date", 5: "Deadline" }[t] || "Date" : k === "title" && t === 6 ? "Name" : k === "provider" && t === 6 ? "Practice" : labels[k]}${choices[k] ? `<select name=${k}>${choices[k].map((v) => `<option ${v === r[k] ? "selected" : ""}>${v}</option>`).join("")}</select>` : k === "notes" ? `<textarea name=notes>${esc(r.notes)}</textarea>` : `<input name=${k} type=${{ amount: "number", date: "date", paidDate: "date", time: "time", portal: "url" }[k] || "text"} ${k === "amount" ? "min=0.01 step=0.01 required" : k === "portal" ? 'placeholder="https://" pattern="https://.+"' : k === "title" || k === "date" || (k === "provider" && t === 1) ? "required" : ""} value="${esc(r[k])}">`}</label>`,
       )
-      .join("")}<button class=primary>Save</button></form>`,
+      .join("")}<button class=primary>${prefill ? "Review & Add to Medical Bills" : "Save"}</button></form>`,
   );
   $("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -451,6 +493,9 @@ function edit(t, id) {
         return alert("Use a valid HTTPS link.");
       }
     }
+    if (t === 1 && !data.provider.trim()) return alert("Enter a provider.");
+    if (prefill && rows.some(x => x.t === 1 && x.provider === data.provider && Number(x.amount) === Number(data.amount) && x.date === data.date && x.title === data.title) && !confirm("A similar bill is already saved. Add another?")) return;
+    if (prefill) page = 1;
     commitItems((s) =>
       s.put({ ...r, ...data, ...(data.file ? { sample: false } : {}) }),
     );
